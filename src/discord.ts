@@ -21,7 +21,7 @@ export type PollAnswer = { answer_id: number; text: string };
  * Poll の仕様:
  * - 質問: 「本日の出欠を回答してください」
  * - 選択肢: 遅刻 / 欠席 / 就活（単一選択）
- * - 期限: 4時間（要件通り。15:00 投稿 → 19:00 締切で 19:05 集計）
+ * - 期限: 8時間（09:00 頃投稿 → 17:00 頃締切。Actions の遅延で投稿が遅れると締切も後ろにずれる）
  *
  * @param question 質問文（日付などを含めるとログで識別しやすい）
  * @returns 投稿した message の ID

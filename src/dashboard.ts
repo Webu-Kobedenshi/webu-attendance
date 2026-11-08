@@ -8,16 +8,21 @@ import type { Member, RawLogRow } from "./sheets.js";
 const LEGEND = "○=出席(過去分) 遅=遅刻 ×=欠席 就=就活 △=未回答";
 
 /**
- * メンバーの所属チームをソートキーとして取り出す
+ * メンバーの並び順を決めるグループを取り出す
  *
  * 設計意図:
- * - 「team1/team2/team3」という運用ルールに合わせて /^team/i で拾う
- * - 該当ロールがない人は U+FFFF を返して末尾に集める
- *   (U+FFFF は Unicode の通常文字より大きいので必ず後ろにくる)
+ * - 「team1/team2/team3」という運用ルールに合わせて /^team/i で拾い、最優先で並べる
+ * - team を持たない人は先頭のロール名(AIジャンキー、運営など)でまとめる。
+ *   これがないと別ロールの人が名前順で混ざって読みにくい
+ * - ロール未付与の人は最後に集める
  * - 命名規則を変える時はここの正規表現だけ修正すればよい
  */
-function teamKey(roles: string[]): string {
-  return roles.find((r) => /^team/i.test(r)) ?? "￿";
+function groupKey(roles: string[]): { rank: number; name: string } {
+  const team = roles.find((r) => /^team/i.test(r));
+  if (team) return { rank: 0, name: team };
+  // roles は sync-members でソート済みなので先頭が安定して決まる
+  if (roles[0]) return { rank: 1, name: roles[0] };
+  return { rank: 2, name: "" };
 }
 
 /**
@@ -86,18 +91,19 @@ export function buildDashboard(
     }
   }
 
-  // [4] メンバーをソート（チーム → 表示名）
+  // [4] メンバーをソート（team → その他のロール → ロールなし、各グループ内は表示名）
   //
-  // チームの判定: ロール名のうち /^team/i にマッチする最初のものを「team キー」とする
-  // - team を持たない人(管理だけ、OB だけ、ロール未付与)は team キー = "￿" で末尾に集める
   // - team1 < team2 < team3 のように Unicode 順で期待通り並ぶ
-  // - ロール命名規則を変える時は teamKey() の正規表現だけ書き換えれば済む
+  // - グループの決め方は groupKey() を参照
   //
   // 表示名は raw_log の最新があればそれを使い、なければ members の displayName
   const sortedMembers = [...members].sort((a, b) => {
-    const teamA = teamKey(a.roles);
-    const teamB = teamKey(b.roles);
-    if (teamA !== teamB) return teamA.localeCompare(teamB);
+    const groupA = groupKey(a.roles);
+    const groupB = groupKey(b.roles);
+    if (groupA.rank !== groupB.rank) return groupA.rank - groupB.rank;
+    if (groupA.name !== groupB.name) {
+      return groupA.name.localeCompare(groupB.name, "ja");
+    }
     const nameA = latestNameMap.get(a.discordId)?.name ?? a.displayName;
     const nameB = latestNameMap.get(b.discordId)?.name ?? b.displayName;
     return nameA.localeCompare(nameB, "ja");

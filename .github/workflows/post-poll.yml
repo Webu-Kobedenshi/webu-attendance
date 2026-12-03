@@ -39,6 +39,11 @@ jobs:
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
+          # お知らせに Poll へのリンクを付けるために使う。未設定ならリンク行を省く
+          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+          # 活動日のお知らせ。チャンネル ID が未設定ならお知らせだけスキップする
+          DISCORD_ANNOUNCE_CHANNEL_ID: ${{ vars.DISCORD_ANNOUNCE_CHANNEL_ID }}
+          ACTIVITY_PLACE: ${{ vars.ACTIVITY_PLACE }} # 未設定なら Optim
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SA_KEY_JSON: ${{ secrets.GOOGLE_SA_KEY_JSON }}
         run: node --import tsx scripts/post-poll.ts

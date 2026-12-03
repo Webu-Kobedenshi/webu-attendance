@@ -74,7 +74,7 @@ cron は木曜固定のままにしている。登録されていない日や木
 2. **Actions** → **Collect Attendance Poll** → **Run workflow**
 
 冪等性は担保されているので二重実行しても安全:
-- post-poll: 同日に既に投稿済みならスキップ
+- post-poll: 同日に既に投稿済みならスキップ（お知らせが未投稿なら、お知らせだけ投稿する）
 - collect-poll: 既に集計済みならスキップ（強制再集計したい場合は `activity_log` の `status` を `posted` に戻す）
 
 ### 出欠状況の確認
@@ -92,7 +92,7 @@ cron は木曜固定のままにしている。登録されていない日や木
 | シート名 | 役割 | 更新タイミング |
 |---|---|---|
 | `members` | 部員一覧（Discord ID, 表示名, ロール, 参加日） | `sync-members` 実行時に**全上書き** |
-| `activity_log` | 活動日 → Poll メッセージID と集計ステータスの対応 | `post-poll` で追記、`collect-poll` で `status` 更新 |
+| `activity_log` | 活動日 → Poll メッセージID と集計ステータスの対応（F列 `announcementMessageId` はお知らせのメッセージID） | `post-poll` で追記・F列更新、`collect-poll` で `status` 更新 |
 | `raw_log` | 日次の出欠生ログ（日付 × 部員 × 出欠ステータス） | `collect-poll` で UPSERT |
 | `dashboard` | 運営が見る集計ビュー（横軸=日付、縦軸=部員） | `collect-poll` のたびに `raw_log` から再生成 |
 
@@ -115,11 +115,14 @@ cp .env.example .env
 |---|---|
 | `DISCORD_BOT_TOKEN` | Discord Bot の認証トークン |
 | `DISCORD_CHANNEL_ID` | Poll を投稿するチャンネルID |
-| `DISCORD_GUILD_ID` | `sync-members` 用。メンバー一覧を取る Guild ID |
+| `DISCORD_GUILD_ID` | `sync-members` でメンバー一覧を取る Guild ID。お知らせの出欠リンク（Poll へのリンク）にも使い、未設定ならリンク行を省く |
+| `DISCORD_ANNOUNCE_CHANNEL_ID` | 活動日のお知らせ（`@everyone` の定型文）を投稿するチャンネルID。未設定ならお知らせだけスキップ |
+| `ACTIVITY_PLACE` | お知らせに書く活動場所（既定 `Optim`） |
 | `GOOGLE_SHEET_ID` | スプレッドシートID |
 | `GOOGLE_SA_KEY_PATH` | Service Account JSON のパス（ローカル用） |
 
-GitHub Actions では `GOOGLE_SA_KEY_JSON` (中身そのもの) を Secrets に入れる。`DISCORD_CHANNEL_ID` / `DISCORD_GUILD_ID` は Variables。
+GitHub Actions では `GOOGLE_SA_KEY_JSON` (中身そのもの) を Secrets に入れる。`DISCORD_CHANNEL_ID` / `DISCORD_GUILD_ID` / `DISCORD_ANNOUNCE_CHANNEL_ID` / `ACTIVITY_PLACE` は Variables。
+お知らせを投稿するには、bot にそのチャンネルの「チャンネルを見る」「メッセージを送信」「@everyone・@here・すべてのロールにメンション」権限が要る。
 
 ### スクリプト
 
@@ -129,6 +132,7 @@ npm run collect-poll   # 結果集計 + dashboard 再生成
 npm run sync-members   # members シートを Discord と同期
 npm run test-discord   # Discord API 疎通確認
 npm run test-sheets    # Sheets API 疎通確認
+npm test               # ユニットテスト（外部 API は呼ばない）
 ```
 
 ## アーキテクチャ

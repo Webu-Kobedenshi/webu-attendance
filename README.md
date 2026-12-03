@@ -115,7 +115,7 @@ cp .env.example .env
 |---|---|
 | `DISCORD_BOT_TOKEN` | Discord Bot の認証トークン |
 | `DISCORD_CHANNEL_ID` | Poll を投稿するチャンネルID |
-| `DISCORD_GUILD_ID` | `sync-members` 用。メンバー一覧を取る Guild ID |
+| `DISCORD_GUILD_ID` | `sync-members` でメンバー一覧を取る Guild ID。お知らせの出欠リンク（Poll へのリンク）にも使い、未設定ならリンク行を省く |
 | `DISCORD_ANNOUNCE_CHANNEL_ID` | 活動日のお知らせ（`@everyone` の定型文）を投稿するチャンネルID。未設定ならお知らせだけスキップ |
 | `ACTIVITY_PLACE` | お知らせに書く活動場所（既定 `Optim`） |
 | `GOOGLE_SHEET_ID` | スプレッドシートID |

@@ -26,6 +26,8 @@ export const config = {
     get guildId(): string {
       return requireEnv("DISCORD_GUILD_ID");
     },
+    // お知らせの Poll リンク用。無ければリンク行を省くだけなので必須にしない
+    optionalGuildId: process.env.DISCORD_GUILD_ID || undefined,
   },
   activityPlace: process.env.ACTIVITY_PLACE || DEFAULT_ACTIVITY_PLACE,
   google: {

@@ -2,6 +2,7 @@
 // - workflow A のエントリポイント
 // - 冪等性: 同日に既に Poll 投稿済みなら Poll はスキップ（お知らせが未投稿ならお知らせだけ投稿する）
 // - お知らせは Poll の後に投稿し、失敗しても Poll の投稿・記録は済んでいる状態にする
+// - お知らせの出欠リンクは、今投稿した Poll か activity_log 記録済みの Poll を指す
 // - 失敗時はログに残してプロセスを 1 で終了（GitHub Actions が失敗を検知できる）
 
 import { postAttendancePoll, postChannelMessage } from "../src/discord.js";
@@ -12,7 +13,7 @@ import {
 } from "../src/sheets.js";
 import { todayJST, nowJSTISO } from "../src/date.js";
 import { shouldRunForActivityDate } from "../src/activity-schedule.js";
-import { announceActivityDay } from "../src/announcement.js";
+import { announceActivityDay, buildPollMessageLink } from "../src/announcement.js";
 import { config } from "../src/config.js";
 
 async function main() {
@@ -27,7 +28,9 @@ async function main() {
 
   // 冪等性チェック: 同日に既に投稿済みなら Poll は投稿しない
   const existing = await findActivityLogByDate(today);
+  let pollMessageId: string | undefined;
   if (existing) {
+    pollMessageId = existing.messageId;
     console.log(
       `既に投稿済みのためスキップ: message_id=${existing.messageId}, status=${existing.status}`,
     );
@@ -35,6 +38,7 @@ async function main() {
     // Poll を投稿
     const question = `【${today}】本日の出欠を回答してください`;
     const messageId = await postAttendancePoll(question);
+    pollMessageId = messageId;
     console.log(`Poll 投稿成功: message_id=${messageId}`);
 
     // activity_log に記録
@@ -46,13 +50,23 @@ async function main() {
     console.log(`activity_log に記録完了`);
   }
 
-  await announce(today, existing?.announcementMessageId ?? "");
+  await announce(today, existing?.announcementMessageId ?? "", pollMessageId);
 }
 
-async function announce(today: string, postedMessageId: string) {
+async function announce(
+  today: string,
+  postedMessageId: string,
+  pollMessageId: string | undefined,
+) {
+  const pollLink = buildPollMessageLink({
+    guildId: config.discord.optionalGuildId,
+    channelId: config.discord.channelId,
+    messageId: pollMessageId,
+  });
   const result = await announceActivityDay({
     channelId: config.discord.announceChannelId,
     place: config.activityPlace,
+    pollLink,
     postedMessageId,
     post: postChannelMessage,
     record: (messageId) => markActivityLogAnnounced({ date: today, messageId }),
@@ -66,7 +80,10 @@ async function announce(today: string, postedMessageId: string) {
       console.log(`お知らせは投稿済みのためスキップ: message_id=${result.messageId}`);
       break;
     case "posted":
-      console.log(`お知らせ投稿成功: message_id=${result.messageId}`);
+      console.log(
+        `お知らせ投稿成功: message_id=${result.messageId}` +
+          (pollLink ? "" : " (ギルド ID か Poll の message_id が無いため出欠リンクは省略)"),
+      );
       break;
     case "failed":
       // Poll は投稿済みなので処理は止めず、失敗だけ Actions に伝える

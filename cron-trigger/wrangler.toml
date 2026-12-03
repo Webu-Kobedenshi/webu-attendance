@@ -8,6 +8,9 @@
 
 name = "webu-attendance-cron"
 main = "src/index.ts"
+# junhat6 個人の Cloudflare アカウント。ここに書いておくと、デプロイ用トークンに
+# User Details: Read が無くても (/user や /memberships を読めなくても) アカウントを決められる
+account_id = "29a0469ba7d11f29ac94e3ed41f388a8"
 compatibility_date = "2026-11-01"
 workers_dev = false # HTTP で叩かれる必要はない (scheduled だけで動く)
 
@@ -21,4 +24,5 @@ crons = [
 enabled = true
 
 # シークレット (wrangler secret put で入れる。値はリポジトリに置かない)
-# - GITHUB_TOKEN: webu-attendance だけに効く fine-grained PAT (Actions: Read and write)
+# - GITHUB_TOKEN: Webu-Kobedenshi/webu-attendance に workflow_dispatch できる GitHub トークン
+#   (今は 1Password の「GitHub Personal Access Token」= classic PAT, repo スコープ)

@@ -71,17 +71,20 @@ GitHub API の `workflow_dispatch` で各 workflow を呼ぶ。
 
 #### デプロイとトークン更新
 
-使うトークンは 1Password の Automation 保管庫に置く。
+Worker は junhat6 個人の Cloudflare アカウント (ID `29a0469ba7d11f29ac94e3ed41f388a8`、`cron-trigger/wrangler.toml` の `account_id`) に置いている。
+使うトークンは 1Password の Automation 保管庫にある。
 
-- `webu-attendance-cloudflare-deploy`: Cloudflare API トークン (Account > Workers Scripts: Edit、Account Settings: Read、User Details: Read)
-- `webu-attendance-github-dispatch`: このリポジトリだけに効く GitHub fine-grained トークン (Actions: Read and write)
+- `webu-attendance-cloudflare-deploy` (欄 `credential`): Cloudflare API トークン (Workers Scripts: Edit、Account Settings: Read。このアカウントだけ)。
+  User Details: Read が無いので、アカウント ID は `wrangler.toml` と `CLOUDFLARE_ACCOUNT_ID` で渡す
+- `GitHub Personal Access Token` (欄 `credential`): junhat6 の classic PAT (`repo` スコープ)。Worker の `GITHUB_TOKEN` に入れて `workflow_dispatch` を呼ぶ
 
 ```bash
 cd cron-trigger
 npm ci
+export CLOUDFLARE_ACCOUNT_ID=29a0469ba7d11f29ac94e3ed41f388a8
 export CLOUDFLARE_API_TOKEN="$(op read 'op://Automation/webu-attendance-cloudflare-deploy/credential')"
 npx wrangler deploy                      # Worker と Cron をデプロイ
-op read 'op://Automation/webu-attendance-github-dispatch/credential' | npx wrangler secret put GITHUB_TOKEN
+op read 'op://Automation/GitHub Personal Access Token/credential' | npx wrangler secret put GITHUB_TOKEN
 ```
 
 GitHub トークンの期限が来たら、新しいトークンを作って保管庫を更新し、最後の `wrangler secret put` だけやり直す

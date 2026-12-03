@@ -28,6 +28,8 @@ export type ActivityLogRow = {
   status: "posted" | "collected" | "failed";
   postedAt: string;
   collectedAt: string;
+  /** F列: 活動日のお知らせの message_id (未投稿なら空文字) */
+  announcementMessageId: string;
 };
 
 /**
@@ -41,7 +43,7 @@ export async function findActivityLogByDate(
 
   const res = await sheets.spreadsheets.values.get({
     spreadsheetId: config.google.sheetId,
-    range: "activity_log!A2:E",
+    range: "activity_log!A2:F",
   });
 
   const rows = res.data.values ?? [];
@@ -54,6 +56,7 @@ export async function findActivityLogByDate(
     status: (found[2] as ActivityLogRow["status"]) ?? "posted",
     postedAt: found[3] ?? "",
     collectedAt: found[4] ?? "",
+    announcementMessageId: found[5] ?? "",
   };
 }
 
@@ -82,6 +85,35 @@ export async function appendActivityLog(params: {
         ],
       ],
     },
+  });
+}
+
+/**
+ * activity_log の F列に活動日のお知らせの message_id を書く (同日の二重投稿防止)
+ * A〜E列 (Poll と集計の記録) には触らない
+ */
+export async function markActivityLogAnnounced(params: {
+  date: string;
+  messageId: string;
+}): Promise<void> {
+  const sheets = getSheetsClient();
+
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: config.google.sheetId,
+    range: "activity_log!A2:A",
+  });
+
+  const rows = res.data.values ?? [];
+  const targetIndex = rows.findIndex((row) => row[0] === params.date);
+  if (targetIndex === -1) {
+    throw new Error(`activity_log に ${params.date} のレコードがありません`);
+  }
+
+  await sheets.spreadsheets.values.update({
+    spreadsheetId: config.google.sheetId,
+    range: `activity_log!F${targetIndex + 2}`, // ヘッダーぶん +2
+    valueInputOption: "RAW", // message_id を数値に変換させない
+    requestBody: { values: [[params.messageId]] },
   });
 }
 

@@ -59,6 +59,29 @@ export async function postAttendancePoll(question: string): Promise<string> {
   return message.id;
 }
 
+/**
+ * 指定チャンネルへテキストメッセージを投稿し、message_id を返す
+ * (活動日のお知らせ用。allowed_mentions は呼び出し側で決める)
+ */
+export async function postChannelMessage(
+  channelId: string,
+  body: { content: string; allowed_mentions: { parse: string[] } },
+): Promise<string> {
+  const res = await fetch(`${DISCORD_API}/channels/${channelId}/messages`, {
+    method: "POST",
+    headers: HEADERS,
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    const errorBody = await res.text();
+    throw new Error(`メッセージ投稿失敗: ${res.status} ${errorBody}`);
+  }
+
+  const message = await res.json();
+  return message.id;
+}
+
 export type PollVoter = {
   id: string;          // Discord ID
   username: string;    // username（@xxxx）

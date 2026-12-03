@@ -12,11 +12,11 @@ We部の活動日における出欠を、Discord Poll とスプレッドシー�
 
 ```
 木曜 08:43 JST  ─┐
-                 │ GitHub Actions (cron) が Discord に Poll を自動投稿
+                 │ Cloudflare Workers (Cron) が GitHub Actions を起動し、Discord に Poll を自動投稿
                  │   → 「【YYYY-MM-DD】本日の出欠を回答してください」
                  │   → 選択肢: 遅刻 / 欠席 / 就活（8時間後に Discord 側で自動締切）
                  │
-木曜 17:13 JST  ─┤ GitHub Actions (cron) が Poll の投票結果を集計
+木曜 17:13 JST  ─┤ Cloudflare Workers (Cron) が GitHub Actions を起動し、Poll の投票結果を集計
                  │   → Discord から投票者リストを取得
                  │   → members シートと突合し「遅刻 / 欠席 / 就活 / 未回答」を判定
                  │   → raw_log に追記、dashboard を再生成
@@ -29,7 +29,7 @@ We部の活動日における出欠を、Discord Poll とスプレッドシー�
 
 ### 通常運用（確定した活動日）
 
-何もしなくてよい。GitHub Actions の cron が毎週木曜に起動し、
+何もしなくてよい。Cloudflare Workers の Cron Trigger が毎週木曜に GitHub Actions を起動し、
 `src/activity-schedule.ts` に登録された活動日だけ処理する。
 - `Post Attendance Poll`: 木曜 08:43 JST
 - `Collect Attendance Poll`: 木曜 17:13 JST（Poll 締切の十数分後）
@@ -50,6 +50,45 @@ We部の活動日における出欠を、Discord Poll とスプレッドシー�
 > 時刻が「09:00」「17:05」のような綺麗な時刻ではなく半端なのは、GitHub Actions
 > の schedule が top of the hour 付近で大幅遅延する事象を回避するため。
 > 詳細は各 workflow ファイルのコメント参照。
+
+### 起動の仕組み (Cloudflare Workers が主系、GitHub の schedule は保険)
+
+GitHub Actions の `schedule` は数時間遅れることがある (06:43 JST 指定が 11:30〜15:00 にずれた)。
+そこで `cron-trigger/` の Cloudflare Worker が Cron Trigger で時刻どおりに起動し、
+GitHub API の `workflow_dispatch` で各 workflow を呼ぶ。
+
+| Cron (UTC) | JST | 起動する workflow |
+|---|---|---|
+| `43 23 * * WED` | 木曜 08:43 | `post-poll.yml` |
+| `13 8 * * THU` | 木曜 17:13 | `collect-poll.yaml` |
+
+- dispatch に失敗したら 1 回だけリトライし、それでも失敗したら Cloudflare の Cron イベント履歴にエラーが残る
+- 各 workflow の `schedule` は保険として残している。主系で既に動いていれば、
+  post-poll は「既に投稿済み」、collect-poll は「既に集計済み」でスキップする
+- 同時に走らないよう、各 workflow に `concurrency` を付けて直列にしている
+- Cloudflare の Cron は曜日が 1=日曜〜7=土曜で GitHub (0=日曜) と違うため、`WED` のように英語名で書く。
+  時刻を変えるときは `cron-trigger/wrangler.toml` と `cron-trigger/src/index.ts` の `JOBS` を両方直す
+
+#### デプロイとトークン更新
+
+使うトークンは 1Password の Automation 保管庫に置く。
+
+- `webu-attendance-cloudflare-deploy`: Cloudflare API トークン (Account > Workers Scripts: Edit、Account Settings: Read、User Details: Read)
+- `webu-attendance-github-dispatch`: このリポジトリだけに効く GitHub fine-grained トークン (Actions: Read and write)
+
+```bash
+cd cron-trigger
+npm ci
+export CLOUDFLARE_API_TOKEN="$(op read 'op://Automation/webu-attendance-cloudflare-deploy/credential')"
+npx wrangler deploy                      # Worker と Cron をデプロイ
+op read 'op://Automation/webu-attendance-github-dispatch/credential' | npx wrangler secret put GITHUB_TOKEN
+```
+
+GitHub トークンの期限が来たら、新しいトークンを作って保管庫を更新し、最後の `wrangler secret put` だけやり直す
+(Worker の再デプロイは不要)。動作確認は Cloudflare ダッシュボードの Worker → Settings → Trigger Events で
+手動実行するか、`npx wrangler dev --test-scheduled` を起動して
+`curl "http://localhost:8787/cdn-cgi/local/scheduled?cron=43+23+*+*+WED"` を叩く
+(どちらも本物の workflow が起動するので、投稿済みの日に試す)。
 
 ### Discord サーバーのメンバーが変わったとき
 
@@ -135,7 +174,8 @@ npm run test-sheets    # Sheets API 疎通確認
 
 - **Discord REST API**: Bot Token 認証で Poll 投稿・投票者取得・Guild メンバー取得
 - **Google Sheets API**: Service Account 認証でシート読み書き
-- **GitHub Actions**: `cron` で自動実行、`workflow_dispatch` で手動実行に対応
+- **Cloudflare Workers**: Cron Trigger で時刻どおりに `workflow_dispatch` を呼ぶ (`cron-trigger/`)
+- **GitHub Actions**: 投稿・集計の本体。`workflow_dispatch` で起動され、`cron` は保険
 
 設計方針:
 - **冪等性**: post-poll / collect-poll は二重実行しても壊れない（重複投稿・重複集計を `activity_log` の状態でガード）

@@ -1,0 +1,16 @@
+{
+  "name": "webu-attendance-cron",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "wrangler": "^4.170.0"
+  },
+  "allowScripts": {
+    "workerd@1.20261129.1": true
+  }
+}

@@ -1,0 +1,24 @@
+# 設計意図:
+# - GitHub Actions の schedule は数時間遅れることがあるため、Cloudflare Workers の
+#   Cron Triggers を主系にして、時刻どおりに workflow_dispatch を叩く
+# - cron は UTC。曜日は Cloudflare では 1=日曜〜7=土曜 で、GitHub (0=日曜) とずれるため
+#   取り違えないよう 3 文字の英語名 (WED/THU) で書く
+# - cron 文字列と起動する workflow の対応は src/index.ts の JOBS にある。
+#   ここを変えたら JOBS も合わせて変える
+
+name = "webu-attendance-cron"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = false # HTTP で叩かれる必要はない (scheduled だけで動く)
+
+[triggers]
+crons = [
+  "43 23 * * WED", # 投稿: 木曜 08:43 JST = 水曜 23:43 UTC
+  "13 8 * * THU",  # 集計: 木曜 17:13 JST = 木曜 08:13 UTC (Poll 締切 17:00 の十数分後)
+]
+
+[observability]
+enabled = true
+
+# シークレット (wrangler secret put で入れる。値はリポジトリに置かない)
+# - GITHUB_TOKEN: webu-attendance だけに効く fine-grained PAT (Actions: Read and write)

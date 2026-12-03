@@ -1,5 +1,8 @@
 # 設計意図:
 # - 本来の投稿希望時刻は木曜 08:43 JST
+# - 主系は Cloudflare Workers の Cron Trigger (cron-trigger/)。木曜 08:43 JST に
+#   workflow_dispatch でこの workflow を起動する。下の schedule は保険
+#   (Cloudflare 側が失敗したときだけ意味を持つ。同日 2 回目は冪等チェックでスキップ)
 # - GitHub Actions の schedule は常に約 2 時間遅延するため、
 #   発火指定を 2 時間前倒しして木曜 06:43 JST = 水曜 21:43 UTC を指定
 # - workflow_dispatch で手動実行も可能（テスト・障害時の再実行用）
@@ -16,7 +19,12 @@ on:
     # cron は UTC。木曜 06:43 JST = 水曜 21:43 UTC（水曜 = 3）
     # ※実発火は約 2 時間遅れて木曜 08:43 JST 前後になる想定
     - cron: "43 21 * * 3"
-  workflow_dispatch: # 手動実行を有効化
+  workflow_dispatch: # 手動実行・Cloudflare Workers からの起動 (主系)
+
+# 主系と保険が同時に走って二重投稿しないよう、同じ workflow の実行を直列にする
+concurrency:
+  group: post-poll
+  cancel-in-progress: false
 
 jobs:
   post:

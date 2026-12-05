@@ -1,5 +1,8 @@
 # 設計意図:
 # - 本来の集計希望時刻は木曜 17:13 JST（Poll 締切 17:00 の十数分後）
+# - 主系は Cloudflare Workers の Cron Trigger (cron-trigger/)。木曜 17:13 JST に
+#   workflow_dispatch でこの workflow を起動する。下の schedule は保険
+#   (2 回目は activity_log の status=collected を見てスキップする)
 # - GitHub Actions の schedule は常に約 2 時間遅延するため、
 #   発火指定を 2 時間前倒しして木曜 15:13 JST = 木曜 06:13 UTC を指定
 # - 構成は post-poll.yml とほぼ同じ。集計スクリプトを呼ぶ点だけ異なる
@@ -14,7 +17,12 @@ on:
     # cron は UTC。木曜 15:13 JST = 木曜 06:13 UTC（木曜 = 4）
     # ※実発火は約 2 時間遅れて木曜 17:13 JST 前後になる想定
     - cron: "13 6 * * 4"
-  workflow_dispatch:
+  workflow_dispatch: # 手動実行・Cloudflare Workers からの起動 (主系)
+
+# 主系と保険が同時に走って raw_log を二重に書かないよう、同じ workflow の実行を直列にする
+concurrency:
+  group: collect-poll
+  cancel-in-progress: false
 
 jobs:
   collect:

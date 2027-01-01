@@ -20,6 +20,12 @@ on:
     # ※実発火は約 2 時間遅れて木曜 08:43 JST 前後になる想定
     - cron: "43 21 * * 3"
   workflow_dispatch: # 手動実行・Cloudflare Workers からの起動 (主系)
+    inputs:
+      # Cloudflare からは指定せずに起動するので、必ず予定表で判定される
+      ignore_schedule:
+        description: "年間予定に活動が無い日でも投稿する（臨時の活動日だけ。@everyone が飛ぶ）"
+        type: boolean
+        default: false
 
 # 主系と保険が同時に走って二重投稿しないよう、同じ workflow の実行を直列にする
 concurrency:
@@ -45,6 +51,8 @@ jobs:
 
       - name: Run post-poll script
         env:
+          # 手動実行でチェックを入れたときだけ "true"。schedule では空文字
+          IGNORE_ACTIVITY_SCHEDULE: ${{ inputs.ignore_schedule }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
           # お知らせに Poll へのリンクを付けるために使う。未設定ならリンク行を省く

@@ -12,7 +12,8 @@
     "sync-members": "node --env-file=.env --import tsx scripts/sync-members.ts",
     "test-sheets": "node --env-file=.env --import tsx scripts/test-sheets.ts",
     "test-discord": "node --env-file=.env --import tsx scripts/test-discord.ts",
-    "test": "node --import tsx --test test/announcement.test.ts"
+    "check-activity-day": "node --import tsx scripts/check-activity-day.ts",
+    "test": "node --import tsx --test test/*.test.ts"
   },
   "repository": {
     "type": "git",

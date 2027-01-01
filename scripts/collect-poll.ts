@@ -14,7 +14,7 @@ import {
   type AttendanceStatus,
 } from "../src/sheets.js";
 import { todayJST, nowJSTISO } from "../src/date.js";
-import { shouldRunForActivityDate } from "../src/activity-schedule.js";
+import { checkActivityDay } from "../src/activity-schedule.js";
 import { getAllRawLog, rewriteDashboard } from "../src/sheets.js";
 import { buildDashboard } from "../src/dashboard.js";
 
@@ -27,10 +27,13 @@ const ANSWER_ID_JOB_HUNTING = 3; // 就活 💼
 async function main() {
   const today = todayJST();
 
-  if (!shouldRunForActivityDate(today)) {
-    console.log(`[${today}] 活動日ではないため定期集計をスキップ`);
+  // 予定表を読めない・判断できないときは例外になり、何も出さずに失敗で終わる
+  const activityDay = await checkActivityDay(today);
+  if (!activityDay.isActivity) {
+    console.log(`[${today}] 活動日ではないため集計をスキップ: ${activityDay.reason}`);
     return;
   }
+  console.log(`[${today}] 活動日: ${activityDay.reason}`);
 
   console.log(`[${today}] 結果集計処理を開始`);
 

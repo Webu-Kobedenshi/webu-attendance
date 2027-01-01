@@ -18,6 +18,12 @@ on:
     # ※実発火は約 2 時間遅れて木曜 17:13 JST 前後になる想定
     - cron: "13 6 * * 4"
   workflow_dispatch: # 手動実行・Cloudflare Workers からの起動 (主系)
+    inputs:
+      # Cloudflare からは指定せずに起動するので、必ず予定表で判定される
+      ignore_schedule:
+        description: "年間予定に活動が無い日でも集計する（臨時の活動日だけ）"
+        type: boolean
+        default: false
 
 # 主系と保険が同時に走って raw_log を二重に書かないよう、同じ workflow の実行を直列にする
 concurrency:
@@ -43,6 +49,8 @@ jobs:
 
       - name: Run collect-poll script
         env:
+          # 手動実行でチェックを入れたときだけ "true"。schedule では空文字
+          IGNORE_ACTIVITY_SCHEDULE: ${{ inputs.ignore_schedule }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}

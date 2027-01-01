@@ -12,17 +12,20 @@ import {
   markActivityLogAnnounced,
 } from "../src/sheets.js";
 import { todayJST, nowJSTISO } from "../src/date.js";
-import { shouldRunForActivityDate } from "../src/activity-schedule.js";
+import { checkActivityDay } from "../src/activity-schedule.js";
 import { announceActivityDay, buildPollMessageLink } from "../src/announcement.js";
 import { config } from "../src/config.js";
 
 async function main() {
   const today = todayJST();
 
-  if (!shouldRunForActivityDate(today)) {
-    console.log(`[${today}] 活動日ではないため定期投稿をスキップ`);
+  // 予定表を読めない・判断できないときは例外になり、何も出さずに失敗で終わる
+  const activityDay = await checkActivityDay(today);
+  if (!activityDay.isActivity) {
+    console.log(`[${today}] 活動日ではないため投稿をスキップ: ${activityDay.reason}`);
     return;
   }
+  console.log(`[${today}] 活動日: ${activityDay.reason}`);
 
   console.log(`[${today}] Poll 投稿処理を開始`);
 
